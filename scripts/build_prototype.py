@@ -110,7 +110,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ホルムズ海峡 航空機フロー可視化（2026-02-28 ADS-B 実測プロトタイプ）</title>
+<title>ホルムズ海峡 航空機フロー（2026-02-28）</title>
 <style>
   *, *::before, *::after { box-sizing: border-box; }
   html, body {
@@ -474,8 +474,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <body>
 <div class="viz-root">
   <div class="editorial-head">
-    <div class="eyebrow"><span class="eyebrow-dot"></span>ADS-B REAL DATA PROTOTYPE · 2026-02-28 (UTC)</div>
-    <h1>ホルムズ海峡、空白の空へ — 衝突当日の航空機フロー 24時間</h1>
+    <div class="eyebrow"><span class="eyebrow-dot"></span>ADS-B REAL DATA · 2026-02-28 (UTC)</div>
     <p class="lead">ADSB.lol オープン履歴アーカイブ（全世界 70,970 機）からホルムズ海峡・ペルシャ湾周辺を通過した全 1,296 機を抽出。攻撃開始に伴うイラン領空の空白化、GPS精度低下（NIC≤4）の急増、民間機のUターン・迂回を再現。</p>
   </div>
 
