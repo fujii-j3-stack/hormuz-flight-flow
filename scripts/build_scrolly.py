@@ -2,6 +2,7 @@
 """
 Build the multi-day Scrollytelling site for GitHub Pages (index.html + data/packed_*.json)
 and a compact (< 512 KB) inline preview HTML for Orca chat.
+Mobile-optimized responsive layout.
 """
 import json
 import os
@@ -17,11 +18,11 @@ SCRATCH_DIR = os.environ.get(
 OUT_INLINE = os.path.join(SCRATCH_DIR, "hormuz-multiday-story-2026.html")
 
 DAYS = [
-    {"date": "2026-02-27", "short": "2/27", "label": "平時（衝突前日）"},
-    {"date": "2026-02-28", "short": "2/28", "label": "衝突勃発当日"},
-    {"date": "2026-03-01", "short": "3/01", "label": "衝突翌日（回避）"},
-    {"date": "2026-03-19", "short": "3/19", "label": "封鎖打開作戦"},
-    {"date": "2026-06-18", "short": "6/18", "label": "停戦署名翌日"},
+    {"date": "2026-02-27", "short": "2/27", "tiny": "平時", "label": "平時（衝突前日）"},
+    {"date": "2026-02-28", "short": "2/28", "tiny": "勃発", "label": "衝突勃発当日"},
+    {"date": "2026-03-01", "short": "3/01", "tiny": "翌日", "label": "衝突翌日（回避）"},
+    {"date": "2026-03-19", "short": "3/19", "tiny": "作戦", "label": "封鎖打開作戦"},
+    {"date": "2026-06-18", "short": "6/18", "tiny": "停戦", "label": "停戦署名翌日"},
 ]
 
 FEATURED_CALLSIGNS = {"VVPE661", "AXB195", "IGO65F", "KNE501", "KMF995", "MSR901"}
@@ -53,7 +54,6 @@ def compress_geo(geo, step_deg=0.03):
 def pack_aircraft_list(aircraft_list, max_pts_normal=18, max_pts_special=40, min_dt_sec=90, sample_cap=None):
     src = aircraft_list
     if sample_cap and len(src) > sample_cap:
-        # Keep special flights (mil, iran, featured) + uniform sample of rest
         specials = [a for a in src if a["mil"] or a["iran"] or (a.get("flight") in FEATURED_CALLSIGNS)]
         special_ids = {a["icao"] for a in specials}
         others = [a for a in src if a["icao"] not in special_ids]
@@ -109,7 +109,7 @@ SCROLLY_HTML = r"""<!DOCTYPE html>
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ホルムズ海峡 航空機フロー推移（2026年2月〜6月 ADS-B 実測）</title>
 <style>
   *, *::before, *::after { box-sizing: border-box; }
@@ -126,84 +126,104 @@ SCROLLY_HTML = r"""<!DOCTYPE html>
     --hz-violet: #c084fc;
     --hz-emerald: #34d399;
     --hz-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Menlo, Consolas, monospace;
-    --hz-sans: "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", system-ui, sans-serif;
+    --hz-sans: "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", system-ui, -apple-system, sans-serif;
   }
-  html { scroll-behavior: smooth; }
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
   body {
     margin: 0;
     padding: 0;
     background: var(--background, #080d16);
     color: var(--foreground, #e6edf7);
-    font-family: var(--font-sans, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", system-ui, sans-serif);
+    font-family: var(--font-sans, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", system-ui, -apple-system, sans-serif);
     font-size: 14px;
     line-height: 1.65;
   }
   .container {
     max-width: 1320px;
     margin: 0 auto;
-    padding: 24px 20px 64px;
+    padding: 20px 18px 64px;
   }
 
-  /* Minimal data-journalism header */
+  /* Minimal header */
   .top-meta {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    padding-bottom: 14px;
+    gap: 8px;
+    padding-bottom: 12px;
     border-bottom: 1px solid var(--hz-border);
-    margin-bottom: 20px;
+    margin-bottom: 16px;
   }
   .kicker {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
     font-family: var(--hz-mono);
     font-size: 11px;
     font-weight: 700;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.06em;
     color: var(--hz-cyan);
     text-transform: uppercase;
   }
   .dot-live {
-    width: 7px; height: 7px; border-radius: 50%; background: var(--hz-red); display: inline-block;
+    width: 7px; height: 7px; border-radius: 50%; background: var(--hz-red); display: inline-block; flex-shrink: 0;
   }
   .sub-meta {
     font-size: 12px;
     color: var(--hz-muted);
     margin-top: 4px;
   }
+  .bbox-tag {
+    font-family: var(--hz-mono);
+    font-size: 11px;
+    color: var(--hz-muted);
+  }
+
+  /* Reusable HTML legend row */
+  .chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    font-size: 11px;
+    color: #cbd5e1;
+    margin-bottom: 8px;
+  }
+  .leg { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .sw { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .sw-sq { width: 8px; height: 8px; border-radius: 2px; display: inline-block; flex-shrink: 0; }
 
   /* Daily comparison chart section */
   .daily-card {
     background: var(--hz-surface);
     border: 1px solid var(--hz-border);
     border-radius: 10px;
-    padding: 16px 18px;
-    margin-bottom: 28px;
+    padding: 14px 16px;
+    margin-bottom: 22px;
   }
   .daily-head {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: 10px;
-    margin-bottom: 12px;
+    gap: 6px;
+    margin-bottom: 8px;
   }
   .section-label {
     font-size: 13px;
     font-weight: 700;
     color: var(--hz-text);
-    margin: 0;
   }
   .daily-hint {
-    font-size: 11.5px;
+    font-size: 11px;
     color: var(--hz-muted);
   }
   .daily-chart-wrap {
     width: 100%;
-    height: 220px;
+    height: 205px;
     position: relative;
   }
   canvas#dailyChart {
@@ -211,15 +231,13 @@ SCROLLY_HTML = r"""<!DOCTYPE html>
     height: 100%;
     display: block;
     cursor: pointer;
+    touch-action: manipulation;
   }
   .daily-pills {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 8px;
-    margin-top: 12px;
-  }
-  @media (max-width: 820px) {
-    .daily-pills { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    margin-top: 10px;
   }
   .day-pill {
     background: var(--hz-surface-2);
@@ -230,6 +248,7 @@ SCROLLY_HTML = r"""<!DOCTYPE html>
     text-align: left;
     color: var(--hz-text);
     transition: border-color 0.15s, background 0.15s;
+    -webkit-tap-highlight-color: transparent;
   }
   .day-pill:hover { background: #1c2c47; }
   .day-pill.active { border-color: var(--hz-cyan); box-shadow: inset 0 0 0 1px var(--hz-cyan); }
@@ -238,7 +257,7 @@ SCROLLY_HTML = r"""<!DOCTYPE html>
   .dp-nums {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 4px 8px;
     font-size: 11px;
     color: var(--hz-muted);
     font-variant-numeric: tabular-nums;
@@ -249,51 +268,37 @@ SCROLLY_HTML = r"""<!DOCTYPE html>
   .scrolly-grid {
     display: grid;
     grid-template-columns: minmax(300px, 38%) minmax(0, 62%);
-    gap: 24px;
+    gap: 22px;
     align-items: start;
   }
-  @media (max-width: 980px) {
-    .scrolly-grid {
-      grid-template-columns: 1fr;
-    }
-    .sticky-col {
-      order: -1;
-      position: sticky;
-      top: 8px;
-      z-index: 15;
-    }
-  }
-
   .story-col {
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: 16px;
     padding-bottom: 180px;
-  }
-  @media (max-width: 980px) {
-    .story-col { padding-bottom: 40px; }
   }
   .step-card {
     background: var(--hz-surface);
     border: 1px solid var(--hz-border);
     border-left: 3px solid var(--hz-border);
     border-radius: 10px;
-    padding: 18px 18px 16px;
-    min-height: 250px;
+    padding: 16px;
+    min-height: 230px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    opacity: 0.62;
-    transition: opacity 0.25s, border-color 0.25s, background 0.25s;
+    opacity: 0.65;
+    transition: opacity 0.22s, border-color 0.22s, background 0.22s;
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
   }
-  .step-card:hover { opacity: 0.9; }
+  .step-card:hover { opacity: 0.92; }
   .step-card.active {
     opacity: 1;
     border-color: #2f486e;
     border-left-color: var(--hz-cyan);
     background: #121d30;
-    box-shadow: 0 12px 32px rgba(0,0,0,0.35);
+    box-shadow: 0 10px 28px rgba(0,0,0,0.35);
   }
   .step-card.alert-step.active { border-left-color: var(--hz-red); }
   .step-card.warn-step.active { border-left-color: var(--hz-amber); }
@@ -304,16 +309,16 @@ SCROLLY_HTML = r"""<!DOCTYPE html>
     font-size: 11px;
     font-weight: 700;
     color: var(--hz-cyan);
-    letter-spacing: 0.05em;
-    margin-bottom: 6px;
+    letter-spacing: 0.04em;
+    margin-bottom: 5px;
   }
   .step-card.alert-step .step-tag { color: var(--hz-red); }
   .step-card.warn-step .step-tag { color: var(--hz-amber); }
   .step-card.recover-step .step-tag { color: var(--hz-emerald); }
 
   .step-title {
-    margin: 0 0 8px;
-    font-size: 16px;
+    margin: 0 0 7px;
+    font-size: 15.5px;
     font-weight: 800;
     line-height: 1.35;
   }
@@ -321,6 +326,14 @@ SCROLLY_HTML = r"""<!DOCTYPE html>
     margin: 0 0 12px;
     font-size: 13px;
     color: #c7d4e6;
+  }
+  .step-body code {
+    font-family: var(--hz-mono);
+    font-size: 11.5px;
+    background: rgba(56,189,248,0.12);
+    color: #bae6fd;
+    padding: 1px 4px;
+    border-radius: 4px;
   }
   .step-metrics {
     display: grid;
@@ -331,27 +344,27 @@ SCROLLY_HTML = r"""<!DOCTYPE html>
   }
   .sm-item { font-variant-numeric: tabular-nums; }
   .sm-k { font-size: 10.5px; color: var(--hz-muted); }
-  .sm-v { font-size: 15px; font-weight: 800; }
+  .sm-v { font-size: 14.5px; font-weight: 800; line-height: 1.25; }
 
   /* Sticky right visualization column */
   .sticky-col {
     position: sticky;
-    top: 16px;
+    top: 14px;
   }
   .stage {
     background: #070d18;
     border: 1px solid var(--hz-border);
     border-radius: 12px;
-    padding: 14px;
-    box-shadow: 0 16px 40px rgba(0,0,0,0.45);
+    padding: 12px;
+    box-shadow: 0 14px 36px rgba(0,0,0,0.45);
   }
   .stage-bar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 10px;
+    gap: 6px;
+    margin-bottom: 8px;
   }
   .btn-row {
     display: inline-flex;
@@ -364,11 +377,14 @@ SCROLLY_HTML = r"""<!DOCTYPE html>
     color: #cbd5e1;
     border: 1px solid #263956;
     border-radius: 6px;
-    padding: 4px 9px;
-    font-size: 11.5px;
+    padding: 5px 10px;
+    min-height: 30px;
+    font-size: 12px;
     font-weight: 600;
     cursor: pointer;
     font-family: var(--hz-sans);
+    white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
   }
   .btn:hover { background: #1d3152; color: #fff; }
   .btn.active { background: #0ea5e9; border-color: #38bdf8; color: #03111f; }
@@ -379,85 +395,76 @@ SCROLLY_HTML = r"""<!DOCTYPE html>
   .map-box {
     position: relative;
     width: 100%;
-    height: 460px;
+    height: 440px;
     border-radius: 8px;
     overflow: hidden;
     background: #060b14;
     border: 1px solid #1b2b44;
-  }
-  @media (max-width: 980px) {
-    .map-box { height: 320px; }
   }
   canvas#mapCanvas {
     width: 100%;
     height: 100%;
     display: block;
     cursor: crosshair;
+    touch-action: pan-y;
   }
   .hud-tl {
     position: absolute;
-    top: 10px;
-    left: 10px;
-    background: rgba(7, 13, 24, 0.88);
+    top: 8px;
+    left: 8px;
+    background: rgba(7, 13, 24, 0.86);
     border: 1px solid #243754;
-    border-radius: 8px;
-    padding: 7px 11px;
+    border-radius: 7px;
+    padding: 6px 10px;
     pointer-events: none;
     backdrop-filter: blur(4px);
   }
   .hud-date {
     font-family: var(--hz-mono);
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 700;
     color: var(--hz-cyan);
   }
   .hud-clock {
     font-family: var(--hz-mono);
-    font-size: 18px;
+    font-size: 16px;
     font-weight: 800;
     color: #f8fafc;
     line-height: 1.2;
   }
   .hud-counts {
     display: flex;
-    gap: 10px;
-    margin-top: 4px;
-    font-size: 11px;
+    gap: 8px;
+    margin-top: 3px;
+    font-size: 10.5px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
   .hud-tr {
     position: absolute;
-    top: 10px;
-    right: 10px;
-    max-width: 245px;
-    background: rgba(7, 13, 24, 0.88);
+    top: 8px;
+    right: 8px;
+    max-width: 235px;
+    background: rgba(7, 13, 24, 0.86);
     border: 1px solid #243754;
     border-left: 3px solid var(--hz-cyan);
     border-radius: 6px;
     padding: 6px 9px;
     font-size: 11px;
-    line-height: 1.4;
+    line-height: 1.38;
     color: #dbe6f5;
     pointer-events: none;
   }
-  .hud-legend {
-    position: absolute;
-    bottom: 8px;
-    left: 10px;
+  .map-footer-bar {
     display: flex;
     flex-wrap: wrap;
-    gap: 9px;
-    background: rgba(7, 13, 24, 0.84);
-    border: 1px solid #1e2f4a;
-    border-radius: 6px;
-    padding: 4px 8px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+    margin-top: 7px;
     font-size: 10.5px;
     color: #cbd5e1;
-    pointer-events: none;
   }
-  .leg { display: inline-flex; align-items: center; gap: 4px; }
-  .sw { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
   .loading-pill {
     position: absolute;
     inset: 0;
@@ -481,8 +488,9 @@ SCROLLY_HTML = r"""<!DOCTYPE html>
     font-size: 11.5px;
     color: #f1f5f9;
     z-index: 20;
-    min-width: 170px;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    min-width: 165px;
+    max-width: 220px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.55);
   }
   .tooltip strong { color: var(--hz-cyan); font-size: 12.5px; }
 
@@ -490,16 +498,26 @@ SCROLLY_HTML = r"""<!DOCTYPE html>
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-top: 8px;
+    margin-top: 7px;
+  }
+  .scrubber.hidden-ctrl {
+    display: none;
   }
   input[type=range]#timeSlider {
     flex: 1;
+    height: 24px;
     accent-color: var(--hz-cyan);
     cursor: pointer;
   }
-  .hourly-wrap {
+  .hourly-toggle-row {
+    display: none;
+    margin-top: 6px;
+  }
+  .hourly-panel {
     margin-top: 8px;
-    height: 118px;
+  }
+  .hourly-wrap {
+    height: 114px;
     width: 100%;
     background: #0a1220;
     border: 1px solid #1b2b44;
@@ -511,6 +529,7 @@ SCROLLY_HTML = r"""<!DOCTYPE html>
     height: 100%;
     display: block;
     cursor: pointer;
+    touch-action: manipulation;
   }
   .footnote {
     margin-top: 24px;
@@ -519,23 +538,142 @@ SCROLLY_HTML = r"""<!DOCTYPE html>
     font-size: 11.5px;
     color: var(--hz-muted);
   }
+
+  /* ==================== MOBILE & TABLET OPTIMIZATION ==================== */
+  @media (max-width: 980px) {
+    .container {
+      padding: 12px 12px 48px;
+    }
+    .bbox-tag { display: none; }
+    .daily-card {
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+    .daily-chart-wrap {
+      height: 175px;
+    }
+    /* Horizontal swipeable date pills on mobile */
+    .daily-pills {
+      display: flex;
+      overflow-x: auto;
+      gap: 8px;
+      padding-bottom: 4px;
+      scroll-snap-type: x mandatory;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .daily-pills::-webkit-scrollbar { display: none; }
+    .day-pill {
+      flex: 0 0 148px;
+      scroll-snap-align: start;
+      padding: 8px 9px;
+    }
+
+    .scrolly-grid {
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    .sticky-col {
+      order: -1;
+      position: sticky;
+      top: 0;
+      z-index: 25;
+      margin: 0 -12px;
+      padding: 6px 8px 0;
+      background: linear-gradient(180deg, rgba(8,13,22,0.98) 88%, rgba(8,13,22,0));
+    }
+    .stage {
+      padding: 8px;
+      border-radius: 10px;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.6);
+    }
+    /* Compact single-row horizontal scrollable toolbars */
+    .stage-bar {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      margin-bottom: 6px;
+      gap: 6px;
+    }
+    .stage-bar::-webkit-scrollbar { display: none; }
+    .btn-row {
+      flex-wrap: nowrap;
+      flex-shrink: 0;
+    }
+    .btn {
+      padding: 6px 10px;
+      min-height: 32px;
+      font-size: 11.5px;
+    }
+    .map-box {
+      height: min(33vh, 245px);
+      min-height: 195px;
+    }
+    .hud-tl {
+      top: 6px;
+      left: 6px;
+      padding: 4px 7px;
+    }
+    .hud-date { font-size: 9.5px; }
+    .hud-clock { font-size: 13px; }
+    .hud-counts { font-size: 9.5px; gap: 6px; margin-top: 2px; }
+    .hud-tr { display: none; }
+    .map-footer-bar {
+      margin-top: 5px;
+      font-size: 10px;
+    }
+    #stageMetaCount { display: none; }
+
+    /* Collapse 24h chart by default on mobile so sticky panel stays slim */
+    .hourly-toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .hourly-panel.mobile-collapsed {
+      display: none;
+    }
+    .hourly-wrap {
+      height: 92px;
+    }
+
+    .story-col {
+      gap: 12px;
+      padding-bottom: 36px;
+    }
+    .step-card {
+      min-height: auto;
+      padding: 14px;
+      opacity: 0.82;
+    }
+    .step-title { font-size: 15px; }
+    .step-body { font-size: 13px; margin-bottom: 10px; }
+    .sm-v { font-size: 13.5px; }
+  }
 </style>
 </head>
 <body>
 <div class="container hz-scope">
   <div class="top-meta">
     <div>
-      <div class="kicker"><span class="dot-live"></span>ADS-B TRAJECTORY ANALYSIS · STRAIT OF HORMUZ · FEB–JUN 2026</div>
-      <div class="sub-meta">ADSB.lol オープン履歴アーカイブ（5日計 365,981 機走査 / ホルムズ海峡周辺 延べ 6,291 機抽出）による時系列検証</div>
+      <div class="kicker"><span class="dot-live"></span>ADS-B TRAJECTORY · STRAIT OF HORMUZ · FEB–JUN 2026</div>
+      <div class="sub-meta">ADSB.lol 実測アーカイブ（5日計 365,981 機走査 / 周辺 延べ 6,291 機抽出）</div>
     </div>
-    <div class="sub-meta" style="font-family:var(--hz-mono)">BBOX: 20.5°–32.5°N, 45.5°–62.5°E</div>
+    <div class="bbox-tag">BBOX: 20.5°–32.5°N, 45.5°–62.5°E</div>
   </div>
 
   <!-- Section 1: Multi-day comparison chart -->
   <div class="daily-card">
     <div class="daily-head">
-      <div class="section-label">5日間の通過機数と GPS 精度低下率（NIC ≤ 4）の推移</div>
-      <div class="daily-hint">日付カードまたはグラフをクリックすると該当ステップへ移動します</div>
+      <div class="section-label">5日間の通過機数と GPS 精度低下率（NIC ≤ 4）</div>
+      <div class="daily-hint">タップで該当ステップへ移動</div>
+    </div>
+    <div class="chart-legend">
+      <span class="leg"><span class="sw-sq" style="background:#38bdf8"></span>周辺空域</span>
+      <span class="leg"><span class="sw-sq" style="background:#f43f5e"></span>ホルムズ海峡コア</span>
+      <span class="leg"><span class="sw-sq" style="background:#c084fc"></span>イラン領空側</span>
+      <span class="leg"><span class="sw" style="background:#f59e0b"></span>GPS低下率 (右軸%)</span>
     </div>
     <div class="daily-chart-wrap">
       <canvas id="dailyChart"></canvas>
@@ -550,7 +688,7 @@ SCROLLY_HTML = r"""<!DOCTYPE html>
         <div>
           <div class="step-tag">01 · 2026-02-27 · BASELINE</div>
           <h2 class="step-title">衝突前日：世界屈指の幹線コリドー</h2>
-          <p class="step-body">攻撃前日の2月27日、ホルムズ海峡・ペルシャ湾周辺では1日 1,967 機が通過。ドバイ・ドーハ・アブダビを結ぶハブ便に加え、欧州とアジアを最短距離で結ぶ便がイラン領空（278 機）とホルムズ海峡コア領域（1,070 機）を絶え間なく往来していました。GPS精度低下（低NIC）は全体の 7.8% に留まっています。</p>
+          <p class="step-body">攻撃前日の2月27日、ホルムズ海峡・ペルシャ湾周辺では1日 1,967 機が通過。ドバイ・ドーハ・アブダビのハブ便に加え、欧州とアジアを結ぶ便がイラン領空（278 機）と海峡コア（1,070 機）を絶え間なく往来していました。GPS精度低下（低NIC）は全体の 7.8% に留まっています。</p>
         </div>
         <div class="step-metrics">
           <div class="sm-item"><div class="sm-k">周辺空域</div><div class="sm-v" style="color:var(--hz-cyan)">1,967 機</div></div>
@@ -563,11 +701,11 @@ SCROLLY_HTML = r"""<!DOCTYPE html>
         <div>
           <div class="step-tag">02 · 2026-02-28 04:00–07:30 UTC · OUTBREAK</div>
           <h2 class="step-title">衝突勃発：90分で消えたイラン領空の航跡</h2>
-          <p class="step-body">2月28日未明（03:39–04:48 UTC）、米軍の無人偵察機 RQ-4 Global Hawk（<code>VVPE661</code>）が海峡付近を飛行。その後 06:00 UTC を境に、イラン南部領空の通過機は 15分あたり 15機→7機→1機→0機 とわずか90分で完全空白化しました。</p>
+          <p class="step-body">2月28日未明（03:39–04:48 UTC）、米軍の無人偵察機 RQ-4 Global Hawk（<code>VVPE661</code>）が海峡付近を飛行。その後 06:00 UTC を境に、イラン南部領空の通過機は 15分あたり 15機→7機→1機→0機 とわずか90分で空白化しました。</p>
         </div>
         <div class="step-metrics">
-          <div class="sm-item"><div class="sm-k">06:00 UTC イラン側</div><div class="sm-v" style="color:var(--hz-violet)">15 機</div></div>
-          <div class="sm-item"><div class="sm-k">07:30 UTC イラン側</div><div class="sm-v" style="color:var(--hz-red)">0 機</div></div>
+          <div class="sm-item"><div class="sm-k">06:00 イラン側</div><div class="sm-v" style="color:var(--hz-violet)">15 機</div></div>
+          <div class="sm-item"><div class="sm-k">07:30 イラン側</div><div class="sm-v" style="color:var(--hz-red)">0 機</div></div>
           <div class="sm-item"><div class="sm-k">当日計（周辺）</div><div class="sm-v" style="color:var(--hz-cyan)">1,296 機</div></div>
         </div>
       </article>
@@ -576,7 +714,7 @@ SCROLLY_HTML = r"""<!DOCTYPE html>
         <div>
           <div class="step-tag">03 · 2026-02-28 08:30–11:00 UTC · DISRUPTION</div>
           <h2 class="step-title">GPS精度低下の急増と民間機のUターン連鎖</h2>
-          <p class="step-body">08:00〜09:00 UTC にかけて、GPS精度低下（低NIC ≤ 4）を示す機体が 16機/時→47機/時 へと約3倍に急増。湾岸や海峡へ向かっていた民間機（Air India Express <code>AXB195</code>、IndiGo <code>IGO65F</code>、flynas <code>KNE501</code>、EgyptAir <code>MSR901</code> など計 82 機）が次々と空中で進路を反転・引き返しました。</p>
+          <p class="step-body">08:00〜09:00 UTC にかけて、GPS精度低下（低NIC ≤ 4）機が 16機/時→47機/時 へと約3倍に急増。湾岸や海峡へ向かっていた民間機（<code>AXB195</code>・<code>IGO65F</code>・<code>KNE501</code>・<code>MSR901</code> など計 82 機）が次々と空中で引き返しました。</p>
         </div>
         <div class="step-metrics">
           <div class="sm-item"><div class="sm-k">Uターン検出</div><div class="sm-v" style="color:var(--hz-red)">82 機</div></div>
@@ -589,7 +727,7 @@ SCROLLY_HTML = r"""<!DOCTYPE html>
         <div>
           <div class="step-tag">04 · 2026-03-01 · FULL AVOIDANCE</div>
           <h2 class="step-title">衝突翌日：海峡コア -96.4%、イラン領空 -99.3%</h2>
-          <p class="step-body">翌3月1日には空域の空白が全面化。ホルムズ海峡コア領域の1日通過機数は平時 1,070 機からわずか <strong>38 機（-96.4%）</strong>、イラン領空側は 278 機から <strong>2 機（-99.3%）</strong> まで激減しました。運航を継続したわずかな便はサウジアラビア内陸部やオマーン南岸へ大きく迂回しています。</p>
+          <p class="step-body">翌3月1日には空域の空白が全面化。ホルムズ海峡コア領域の通過機数は平時 1,070 機から <strong>38 機（-96.4%）</strong>、イラン領空側は 278 機から <strong>2 機（-99.3%）</strong> まで激減。残る便はサウジアラビア内陸部やオマーン南岸へ大きく迂回しています。</p>
         </div>
         <div class="step-metrics">
           <div class="sm-item"><div class="sm-k">周辺空域</div><div class="sm-v" style="color:var(--hz-cyan)">438 機 (-78%)</div></div>
@@ -601,24 +739,24 @@ SCROLLY_HTML = r"""<!DOCTYPE html>
       <article class="step-card warn-step" data-step="4" data-date="2026-03-19" data-mode="alltracks" data-filter="nic" data-min="720">
         <div>
           <div class="step-tag">05 · 2026-03-19 · STRAIT OPERATION</div>
-          <h2 class="step-title">封鎖打開作戦当日：空域の 76.1% に GPS 精度低下</h2>
-          <p class="step-body">米軍による封鎖打開作戦が始まった3月19日。湾岸南部を中心に周辺通過は 966 機（平時の約半分）まで戻ったものの、イラン領空は依然 2 機のまま閉鎖。特筆すべきは電子戦の影響で、<strong>抽出機体の 76.1%（735/966 機）</strong> で GPS 精度低下（NIC ≤ 4）が記録されました。</p>
+          <h2 class="step-title">封鎖打開作戦当日：76.1% に GPS 精度低下</h2>
+          <p class="step-body">米軍の封鎖打開作戦が始まった3月19日。周辺通過は 966 機（平時の約半分）まで戻ったもののイラン領空は依然 2 機のまま。特筆すべきは電子戦の影響で、<strong>抽出機体の 76.1%（735/966 機）</strong> で GPS 精度低下（NIC ≤ 4）が記録されました。</p>
         </div>
         <div class="step-metrics">
           <div class="sm-item"><div class="sm-k">周辺空域</div><div class="sm-v" style="color:var(--hz-cyan)">966 機</div></div>
           <div class="sm-item"><div class="sm-k">イラン側</div><div class="sm-v" style="color:var(--hz-red)">2 機 (-99%)</div></div>
-          <div class="sm-item"><div class="sm-k">GPS低下率</div><div class="sm-v" style="color:var(--hz-amber)">76.1% (735機)</div></div>
+          <div class="sm-item"><div class="sm-k">GPS低下率</div><div class="sm-v" style="color:var(--hz-amber)">76.1%</div></div>
         </div>
       </article>
 
       <article class="step-card recover-step" data-step="5" data-date="2026-06-18" data-mode="alltracks" data-filter="all" data-min="720">
         <div>
           <div class="step-tag">06 · 2026-06-18 · CEASEFIRE REOPENING</div>
-          <h2 class="step-title">停戦署名翌日：周辺 83% 回復も、残る電子戦と軍用機</h2>
-          <p class="step-body">6月17日の停戦正式署名の翌日、周辺空域は <strong>1,624 機（平時比 82.6%）</strong> まで回復し、ホルムズ海峡コアも 549 機（51.3%）、イラン領空側も 40 機が戻りました。一方で GPS 精度低下率は <strong>71.1%（1,154 機）</strong> と高止まりし、軍用機も平時の2倍となる <strong>52 機</strong> が確認されており、緊張の痕跡が色濃く残っています。</p>
+          <h2 class="step-title">停戦署名翌日：周辺 83% 回復も残る緊張</h2>
+          <p class="step-body">6月17日の停戦正式署名の翌日、周辺空域は <strong>1,624 機（平時比 82.6%）</strong> まで回復し、海峡コアも 549 機、イラン側も 40 機が復帰。一方、GPS 精度低下率は <strong>71.1%（1,154 機）</strong> と高止まりし、軍用機も平時の2倍となる <strong>52 機</strong> が展開中です。</p>
         </div>
         <div class="step-metrics">
-          <div class="sm-item"><div class="sm-k">周辺回復率</div><div class="sm-v" style="color:var(--hz-emerald)">82.6% (1,624機)</div></div>
+          <div class="sm-item"><div class="sm-k">周辺回復</div><div class="sm-v" style="color:var(--hz-emerald)">82.6%</div></div>
           <div class="sm-item"><div class="sm-k">軍用機</div><div class="sm-v" style="color:var(--hz-violet)">52 機 (2倍)</div></div>
           <div class="sm-item"><div class="sm-k">GPS低下率</div><div class="sm-v" style="color:var(--hz-amber)">71.1%</div></div>
         </div>
@@ -628,7 +766,7 @@ SCROLLY_HTML = r"""<!DOCTYPE html>
         <div>
           <div class="step-tag">07 · EXPLORE</div>
           <h2 class="step-title">5日間の実測データを自由に比較・再生</h2>
-          <p class="step-body">右パネルの日付タブ・表示モード（全軌跡オーバーレイ／24hタイムラプス）・フィルタ（GPS低下／Uターン／軍用機）および下部の15分刻みチャートを操作して、5日間の空域変化を自由に検証できます。</p>
+          <p class="step-body">地図パネルの日付タブ・表示モード（全軌跡／24hタイムラプス）・フィルタを切り替えて、5日間の空域変化を自由に検証できます。タイムラプス再生時は地図上の機体をタップ／ホバーすると便名・機種が表示されます。</p>
         </div>
         <div class="step-metrics">
           <div class="sm-item"><div class="sm-k">総抽出機数</div><div class="sm-v" style="color:var(--hz-cyan)">6,291 機</div></div>
@@ -645,13 +783,13 @@ SCROLLY_HTML = r"""<!DOCTYPE html>
           <div class="btn-row" id="dateTabs"></div>
           <div class="btn-row">
             <button class="btn active" id="btnAllTracks">全軌跡</button>
-            <button class="btn" id="btnTimelapse">▶ タイムラプス</button>
+            <button class="btn" id="btnTimelapse">▶ 再生</button>
           </div>
         </div>
-        <div class="stage-bar" style="margin-bottom:8px">
+        <div class="stage-bar" style="margin-bottom:6px">
           <div class="btn-row">
             <button class="btn active" data-filter="all">全機体</button>
-            <button class="btn warn" data-filter="nic">GPS低下 (NIC≤4)</button>
+            <button class="btn warn" data-filter="nic">GPS低下</button>
             <button class="btn danger" data-filter="uturn">Uターン</button>
             <button class="btn mil" data-filter="mil">軍用機</button>
           </div>
@@ -660,7 +798,7 @@ SCROLLY_HTML = r"""<!DOCTYPE html>
 
         <div class="map-box">
           <canvas id="mapCanvas"></canvas>
-          <div class="loading-pill" id="loadingPill">Loading trajectory dataset...</div>
+          <div class="loading-pill" id="loadingPill">Loading...</div>
           <div class="hud-tl">
             <div class="hud-date" id="hudDate">2026-02-27 · 平時（衝突前日）</div>
             <div class="hud-clock" id="hudClock">ALL DAY TRACKS</div>
@@ -671,31 +809,46 @@ SCROLLY_HTML = r"""<!DOCTYPE html>
             </div>
           </div>
           <div class="hud-tr" id="hudNote">5日間の実測軌跡を比較中</div>
-          <div class="hud-legend">
-            <span class="leg"><span class="sw" style="background:#38bdf8"></span>通常機</span>
-            <span class="leg"><span class="sw" style="background:#f59e0b"></span>GPS低下(NIC≤4)</span>
-            <span class="leg"><span class="sw" style="background:#f43f5e"></span>Uターン</span>
-            <span class="leg"><span class="sw" style="background:#c084fc"></span>軍用機</span>
-          </div>
           <div class="tooltip" id="tooltip"></div>
         </div>
 
-        <div class="scrubber" id="scrubber">
-          <button class="btn active" id="btnPlay">❚❚</button>
-          <button class="btn" id="btnSpeed">3x</button>
-          <input type="range" id="timeSlider" min="0" max="1439" value="480" step="1">
-          <span style="font-family:var(--hz-mono);font-size:11px;color:#94a3b8;min-width:68px;text-align:right" id="sliderTime">08:00 UTC</span>
+        <div class="map-footer-bar">
+          <div class="chart-legend" style="margin:0;gap:4px 10px;font-size:10.5px">
+            <span class="leg"><span class="sw" style="background:#38bdf8"></span>通常機</span>
+            <span class="leg"><span class="sw" style="background:#f59e0b"></span>GPS低下</span>
+            <span class="leg"><span class="sw" style="background:#f43f5e"></span>Uターン</span>
+            <span class="leg"><span class="sw" style="background:#c084fc"></span>軍用機</span>
+          </div>
+          <div class="hourly-toggle-row" style="margin:0">
+            <button class="btn" id="btnToggleHourly" style="padding:3px 8px;min-height:26px;font-size:10.5px">24h推移 ▾</button>
+          </div>
         </div>
 
-        <div class="hourly-wrap">
-          <canvas id="hourlyChart"></canvas>
+        <div class="scrubber hidden-ctrl" id="scrubber">
+          <button class="btn active" id="btnPlay" style="min-width:34px">❚❚</button>
+          <button class="btn" id="btnSpeed" style="min-width:38px">3x</button>
+          <input type="range" id="timeSlider" min="0" max="1439" value="480" step="1">
+          <span style="font-family:var(--hz-mono);font-size:11px;color:#94a3b8;min-width:60px;text-align:right" id="sliderTime">08:00 UTC</span>
+        </div>
+
+        <div class="hourly-panel mobile-collapsed" id="hourlyPanel">
+          <div class="chart-legend" style="margin:0 0 4px 0;font-size:10px;gap:4px 10px">
+            <span class="leg" id="hourlyDateLbl" style="color:#94a3b8;font-family:var(--hz-mono)">2026-02-27 (UTC)</span>
+            <span class="leg"><span class="sw-sq" style="background:#38bdf8"></span>周辺</span>
+            <span class="leg"><span class="sw-sq" style="background:#f43f5e"></span>コア</span>
+            <span class="leg"><span class="sw-sq" style="background:#c084fc"></span>イラン側</span>
+            <span class="leg"><span class="sw-sq" style="background:#f59e0b"></span>低NIC</span>
+          </div>
+          <div class="hourly-wrap">
+            <canvas id="hourlyChart"></canvas>
+          </div>
         </div>
       </div>
     </div>
   </div>
 
   <div class="footnote">
-    出典: ADSB.lol globe_history_2026 (v2026.02.27 / 02.28 / 03.01 / 03.19 / 06.18, ODbL 1.0) · 地図境界: Natural Earth 50m。地上 ADS-B 受信局ベースのため、イラン内陸部など受信局密度の低いエリアでは軌跡が途切れる場合があります。低NIC（NIC ≤ 4）はナビゲーション整合性カテゴリ低下を示す指標であり、GPS妨害・スプーフィングの有力な兆候として参照しています。
+    出典: ADSB.lol globe_history_2026 (v2026.02.27 / 02.28 / 03.01 / 03.19 / 06.18, ODbL 1.0) · 地図境界: Natural Earth 50m。地上 ADS-B 受信局ベースのため、イラン内陸部など受信局密度の低いエリアでは軌跡が途切れる場合があります。低NIC（NIC ≤ 4）はナビゲーション整合性カテゴリ低下を示す指標です。
   </div>
 </div>
 
@@ -706,19 +859,19 @@ const LAT_MIN = 20.5, LAT_MAX = 32.5;
 const CORE_BOX = [25.2, 27.4, 54.5, 57.5];
 
 const CITIES = [
-  { name: "Dubai", lat: 25.25, lon: 55.36, hub: true },
-  { name: "Doha", lat: 25.27, lon: 51.61, hub: true },
-  { name: "Abu Dhabi", lat: 24.43, lon: 54.65, hub: true },
-  { name: "Muscat", lat: 23.59, lon: 58.28, hub: true },
-  { name: "Bandar Abbas", lat: 27.22, lon: 56.38, iran: true },
-  { name: "Shiraz", lat: 29.54, lon: 52.59, iran: true },
-  { name: "Kuwait", lat: 29.23, lon: 47.97 },
-  { name: "Riyadh", lat: 24.96, lon: 46.70 },
+  { name: "Dubai", lat: 25.25, lon: 55.36, major: true },
+  { name: "Doha", lat: 25.27, lon: 51.61, major: true },
+  { name: "Abu Dhabi", lat: 24.43, lon: 54.65, major: false },
+  { name: "Muscat", lat: 23.59, lon: 58.28, major: true },
+  { name: "Bandar Abbas", lat: 27.22, lon: 56.38, iran: true, major: true },
+  { name: "Shiraz", lat: 29.54, lon: 52.59, iran: true, major: false },
+  { name: "Kuwait", lat: 29.23, lon: 47.97, major: false },
+  { name: "Riyadh", lat: 24.96, lon: 46.70, major: false },
 ];
 
 const dayCache = {};
 let activeDate = "2026-02-27";
-let mode = "alltracks"; // "alltracks" | "timelapse"
+let mode = "alltracks";
 let filter = "all";
 let curMin = 720;
 let playing = true;
@@ -726,6 +879,7 @@ let speedIdx = 1;
 const SPEEDS = [1, 3, 6];
 let focusCallsign = null;
 let lastScreenPoints = [];
+let scrollyObserver = null;
 
 const dailyCanvas = document.getElementById("dailyChart");
 const dailyCtx = dailyCanvas.getContext("2d");
@@ -736,6 +890,10 @@ const hourlyCtx = hourlyCanvas.getContext("2d");
 const slider = document.getElementById("timeSlider");
 const tooltip = document.getElementById("tooltip");
 const loadingPill = document.getElementById("loadingPill");
+
+function isMobile() {
+  return window.innerWidth <= 980;
+}
 
 function getDayMeta(dateStr) {
   return BOOT.days.find(d => d.date === dateStr) || BOOT.days[0];
@@ -777,8 +935,10 @@ function resizeAll() {
   const dpr = window.devicePixelRatio || 1;
   for (const cv of [dailyCanvas, mapCanvas, hourlyCanvas]) {
     const r = cv.getBoundingClientRect();
-    cv.width = Math.max(1, Math.floor(r.width * dpr));
-    cv.height = Math.max(1, Math.floor(r.height * dpr));
+    if (r.width > 0 && r.height > 0) {
+      cv.width = Math.max(1, Math.floor(r.width * dpr));
+      cv.height = Math.max(1, Math.floor(r.height * dpr));
+    }
   }
 }
 
@@ -794,42 +954,45 @@ function drawDailyChart() {
   const dpr = window.devicePixelRatio || 1;
   const w = dailyCanvas.width / dpr;
   const h = dailyCanvas.height / dpr;
+  if (w < 10 || h < 10) return;
+
+  const narrow = w < 520;
   dailyCtx.save();
   dailyCtx.scale(dpr, dpr);
   dailyCtx.clearRect(0, 0, w, h);
 
-  const padL = 46, padR = 46, padT = 26, padB = 34;
+  const padL = narrow ? 34 : 44;
+  const padR = narrow ? 34 : 44;
+  const padT = 18;
+  const padB = narrow ? 32 : 28;
   const pw = w - padL - padR;
   const ph = h - padT - padB;
   const days = BOOT.days;
   const maxVal = 2100;
 
-  // Grid lines
   dailyCtx.strokeStyle = "rgba(148,163,184,0.12)";
   dailyCtx.lineWidth = 1;
-  dailyCtx.font = "10.5px ui-monospace, monospace";
+  dailyCtx.font = narrow ? "9.5px ui-monospace, monospace" : "10.5px ui-monospace, monospace";
   dailyCtx.fillStyle = "#64748b";
   for (let v = 0; v <= 2000; v += 500) {
     const y = padT + ph * (1 - v / maxVal);
     dailyCtx.beginPath(); dailyCtx.moveTo(padL, y); dailyCtx.lineTo(w - padR, y); dailyCtx.stroke();
-    dailyCtx.fillText(String(v), 6, y + 3);
+    dailyCtx.fillText(narrow && v >= 1000 ? `${v/1000}k` : String(v), 4, y + 3);
   }
-  // Right axis ticks (0%..100%)
   dailyCtx.fillStyle = "#f59e0b";
-  for (let p = 0; p <= 100; p += 25) {
+  for (let p = 0; p <= 100; p += 50) {
     const y = padT + ph * (1 - p / 100);
-    dailyCtx.fillText(`${p}%`, w - padR + 6, y + 3);
+    dailyCtx.fillText(`${p}%`, w - padR + 4, y + 3);
   }
 
   const slotW = pw / days.length;
-  const barW = Math.min(24, (slotW - 24) / 3);
+  const barW = Math.max(6, Math.min(22, (slotW - (narrow ? 12 : 24)) / 3));
 
   days.forEach((d, idx) => {
     const cx = padL + slotW * (idx + 0.5);
-    // Active column highlight
     if (d.date === activeDate) {
-      dailyCtx.fillStyle = "rgba(56, 189, 248, 0.08)";
-      dailyCtx.fillRect(padL + slotW * idx + 4, padT, slotW - 8, ph);
+      dailyCtx.fillStyle = "rgba(56, 189, 248, 0.09)";
+      dailyCtx.fillRect(padL + slotW * idx + 3, padT, slotW - 6, ph);
     }
 
     const vals = [
@@ -838,20 +1001,27 @@ function drawDailyChart() {
       { v: d.iran,  c: "#c084fc" },
     ];
     vals.forEach((item, bi) => {
-      const bx = cx + (bi - 1.5) * (barW + 2) + 1;
+      const bx = cx + (bi - 1.5) * (barW + 1.5) + 1;
       const bh = (item.v / maxVal) * ph;
       dailyCtx.fillStyle = item.c;
       dailyCtx.fillRect(bx, padT + ph - bh, barW, bh);
     });
 
-    // X label
     dailyCtx.fillStyle = d.date === activeDate ? "#f8fafc" : "#94a3b8";
-    dailyCtx.font = d.date === activeDate ? "700 11.5px system-ui, sans-serif" : "600 11px system-ui, sans-serif";
     dailyCtx.textAlign = "center";
-    dailyCtx.fillText(`${d.short} ${d.label}`, cx, h - 10);
+    if (narrow) {
+      dailyCtx.font = d.date === activeDate ? "700 10.5px ui-monospace, monospace" : "600 10px ui-monospace, monospace";
+      dailyCtx.fillText(d.short, cx, h - 16);
+      dailyCtx.font = "600 9.5px system-ui, sans-serif";
+      dailyCtx.fillStyle = "#94a3b8";
+      dailyCtx.fillText(d.tiny, cx, h - 4);
+    } else {
+      dailyCtx.font = d.date === activeDate ? "700 11.5px system-ui, sans-serif" : "600 11px system-ui, sans-serif";
+      dailyCtx.fillText(`${d.short} ${d.label}`, cx, h - 8);
+    }
   });
 
-  // Low-NIC % line overlay
+  // Low-NIC % line
   dailyCtx.beginPath();
   days.forEach((d, idx) => {
     const cx = padL + slotW * (idx + 0.5);
@@ -860,39 +1030,32 @@ function drawDailyChart() {
     else dailyCtx.lineTo(cx, y);
   });
   dailyCtx.strokeStyle = "#f59e0b";
-  dailyCtx.lineWidth = 2.4;
+  dailyCtx.lineWidth = 2.2;
   dailyCtx.stroke();
 
   days.forEach((d, idx) => {
     const cx = padL + slotW * (idx + 0.5);
     const y = padT + ph * (1 - d.nic_pct / 100);
     dailyCtx.fillStyle = "#080d16";
-    dailyCtx.beginPath(); dailyCtx.arc(cx, y, 4.5, 0, Math.PI * 2); dailyCtx.fill();
+    dailyCtx.beginPath(); dailyCtx.arc(cx, y, narrow ? 3.5 : 4.2, 0, Math.PI * 2); dailyCtx.fill();
     dailyCtx.strokeStyle = "#f59e0b";
     dailyCtx.lineWidth = 2;
     dailyCtx.stroke();
     dailyCtx.fillStyle = "#fcd34d";
-    dailyCtx.font = "700 10.5px ui-monospace, monospace";
+    dailyCtx.font = narrow ? "700 9.5px ui-monospace, monospace" : "700 10.5px ui-monospace, monospace";
     dailyCtx.textAlign = "center";
-    dailyCtx.fillText(`${d.nic_pct.toFixed(1)}%`, cx, y - 9);
+    dailyCtx.fillText(`${Math.round(d.nic_pct)}%`, cx, y - 7);
   });
-
-  // Top legend
-  dailyCtx.textAlign = "left";
-  dailyCtx.font = "600 11px system-ui, sans-serif";
-  dailyCtx.fillStyle = "#38bdf8"; dailyCtx.fillText("■ 周辺空域", padL, 14);
-  dailyCtx.fillStyle = "#f43f5e"; dailyCtx.fillText("■ ホルムズ海峡コア", padL + 74, 14);
-  dailyCtx.fillStyle = "#c084fc"; dailyCtx.fillText("■ イラン領空側", padL + 194, 14);
-  dailyCtx.fillStyle = "#f59e0b"; dailyCtx.fillText("● GPS低下率 (右軸%)", padL + 292, 14);
 
   dailyCtx.restore();
 }
 
 function drawBaseMap(ctx, w, h) {
+  const compact = w < 460;
   ctx.fillStyle = "#060c17";
   ctx.fillRect(0, 0, w, h);
 
-  ctx.strokeStyle = "rgba(56, 189, 248, 0.055)";
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.05)";
   ctx.lineWidth = 1;
   for (let lo = 46; lo <= 62; lo += 2) {
     const [x1, y1] = proj(lo, LAT_MIN, w, h);
@@ -909,13 +1072,12 @@ function drawBaseMap(ctx, w, h) {
     const isIran = c.i === "IRN";
     ctx.fillStyle = isIran ? "#1a131c" : "#0f1a2b";
     ctx.strokeStyle = isIran ? "rgba(244, 63, 94, 0.42)" : "rgba(148, 163, 184, 0.24)";
-    ctx.lineWidth = isIran ? 1.3 : 1.0;
+    ctx.lineWidth = isIran ? 1.2 : 0.9;
     for (const flat of c.r) {
       ctx.beginPath();
       for (let i = 0; i < flat.length; i += 2) {
         const [x, y] = proj(flat[i] / 100, flat[i + 1] / 100, w, h);
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
       ctx.closePath();
       ctx.fill();
@@ -926,29 +1088,30 @@ function drawBaseMap(ctx, w, h) {
   const [cx1, cy1] = proj(CORE_BOX[2], CORE_BOX[1], w, h);
   const [cx2, cy2] = proj(CORE_BOX[3], CORE_BOX[0], w, h);
   ctx.save();
-  ctx.setLineDash([5, 4]);
+  ctx.setLineDash([4, 3]);
   ctx.strokeStyle = "rgba(244, 63, 94, 0.55)";
   ctx.fillStyle = "rgba(244, 63, 94, 0.05)";
-  ctx.lineWidth = 1.2;
+  ctx.lineWidth = 1.1;
   ctx.fillRect(cx1, cy1, cx2 - cx1, cy2 - cy1);
   ctx.strokeRect(cx1, cy1, cx2 - cx1, cy2 - cy1);
   ctx.restore();
 
   ctx.save();
-  ctx.font = "700 11px system-ui, sans-serif";
+  ctx.font = compact ? "700 9.5px system-ui, sans-serif" : "700 11px system-ui, sans-serif";
   ctx.fillStyle = "rgba(244, 63, 94, 0.72)";
-  const [ix, iy] = proj(54.2, 29.8, w, h);
-  ctx.fillText("IRAN AIRSPACE", ix - 45, iy);
-  ctx.fillStyle = "rgba(251, 113, 133, 0.9)";
-  ctx.fillText("STRAIT CORE", cx1 + 4, cy1 - 5);
+  const [ix, iy] = proj(54.2, 29.9, w, h);
+  ctx.fillText(compact ? "IRAN" : "IRAN AIRSPACE", ix - (compact ? 14 : 45), iy);
+  ctx.fillStyle = "rgba(251, 113, 133, 0.88)";
+  ctx.fillText(compact ? "CORE" : "STRAIT CORE", cx1 + 3, cy1 - 4);
 
-  ctx.font = "600 10px system-ui, sans-serif";
+  ctx.font = compact ? "600 9px system-ui, sans-serif" : "600 10px system-ui, sans-serif";
   for (const city of CITIES) {
+    if (compact && !city.major) continue;
     const [x, y] = proj(city.lon, city.lat, w, h);
-    ctx.fillStyle = city.iran ? "#fb7185" : (city.hub ? "#94a3b8" : "#64748b");
-    ctx.beginPath(); ctx.arc(x, y, city.hub ? 2.6 : 1.9, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = city.iran ? "rgba(253,164,175,0.85)" : "rgba(203,213,225,0.7)";
-    ctx.fillText(city.name, x + 5, y + 3);
+    ctx.fillStyle = city.iran ? "#fb7185" : (city.major ? "#94a3b8" : "#64748b");
+    ctx.beginPath(); ctx.arc(x, y, city.major ? 2.3 : 1.8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = city.iran ? "rgba(253,164,175,0.85)" : "rgba(203,213,225,0.72)";
+    ctx.fillText(city.name, x + 4, y + 3);
   }
   ctx.restore();
 }
@@ -961,7 +1124,6 @@ function drawDayTracks(ctx, w, h, dayData) {
     const pts = ac[5];
     const flags = ac[4];
     const isMil = (flags & 4) !== 0;
-    const isUturn = (flags & 16) !== 0;
     const isLowNic = (flags & 8) !== 0;
 
     ctx.beginPath();
@@ -978,25 +1140,25 @@ function drawDayTracks(ctx, w, h, dayData) {
     }
 
     if (isMil) {
-      ctx.strokeStyle = filter === "mil" ? "rgba(192,132,252,0.85)" : "rgba(192,132,252,0.55)";
-      ctx.lineWidth = filter === "mil" ? 1.8 : 1.2;
+      ctx.strokeStyle = filter === "mil" ? "rgba(192,132,252,0.88)" : "rgba(192,132,252,0.55)";
+      ctx.lineWidth = filter === "mil" ? 1.7 : 1.1;
     } else if (filter === "nic") {
-      ctx.strokeStyle = "rgba(245,158,11,0.34)";
-      ctx.lineWidth = 1.05;
+      ctx.strokeStyle = "rgba(245,158,11,0.36)";
+      ctx.lineWidth = 1.0;
     } else if (filter === "uturn") {
-      ctx.strokeStyle = "rgba(244,63,94,0.55)";
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = "rgba(244,63,94,0.58)";
+      ctx.lineWidth = 1.15;
     } else if (isLowNic) {
-      ctx.strokeStyle = "rgba(245,158,11,0.22)";
+      ctx.strokeStyle = "rgba(245,158,11,0.24)";
       ctx.lineWidth = 0.85;
     } else {
-      ctx.strokeStyle = "rgba(56,189,248,0.20)";
+      ctx.strokeStyle = "rgba(56,189,248,0.22)";
       ctx.lineWidth = 0.85;
     }
     ctx.stroke();
     drawn++;
   }
-  document.getElementById("stageMetaCount").textContent = `描画中: ${drawn} 軌跡`;
+  document.getElementById("stageMetaCount").textContent = `${drawn} 軌跡`;
 }
 
 function drawDayTimelapse(ctx, w, h, dayData) {
@@ -1020,7 +1182,7 @@ function drawDayTimelapse(ctx, w, h, dayData) {
         if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
       ctx.strokeStyle = "rgba(255,255,255,0.45)";
-      ctx.lineWidth = 2.0;
+      ctx.lineWidth = 1.8;
       ctx.stroke();
     }
 
@@ -1077,38 +1239,42 @@ function drawDayTimelapse(ctx, w, h, dayData) {
         pLo = lo; pLa = la;
       }
       ctx.strokeStyle = trailColor;
-      ctx.lineWidth = isFocus ? 2.6 : (isMil || isUturn ? 1.5 : 1.0);
+      ctx.lineWidth = isFocus ? 2.4 : (isMil || isUturn ? 1.4 : 0.95);
       ctx.stroke();
     }
 
     const [px, py] = proj(curLon, curLat, w, h);
     ctx.fillStyle = color;
-    ctx.beginPath(); ctx.arc(px, py, isFocus ? 4.5 : (isMil || isUturn ? 2.9 : 2.0), 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(px, py, isFocus ? 4.2 : (isMil || isUturn ? 2.6 : 1.9), 0, Math.PI * 2); ctx.fill();
 
-    if (isFocus || isMil) {
-      ctx.font = "700 10px ui-monospace, monospace";
+    if (isFocus || (isMil && w >= 420)) {
+      ctx.font = "700 9.5px ui-monospace, monospace";
       ctx.fillStyle = "#ffffff";
       ctx.fillText(fl || ac[0], px + 5, py - 4);
     }
     lastScreenPoints.push({ x: px, y: py, ac, lat: curLat, lon: curLon });
   }
 
-  document.getElementById("hudC1").textContent = `表示中: ${active}機`;
-  document.getElementById("hudC2").textContent = `コア: ${core}機`;
-  document.getElementById("hudC3").textContent = `低NIC: ${lowNic}機`;
-  document.getElementById("stageMetaCount").textContent = `同時飛行: ${active} 機`;
+  document.getElementById("hudC1").textContent = `表示: ${active}`;
+  document.getElementById("hudC2").textContent = `コア: ${core}`;
+  document.getElementById("hudC3").textContent = `低NIC: ${lowNic}`;
+  document.getElementById("stageMetaCount").textContent = `同時 ${active}機`;
 }
 
 function drawHourlyChart(meta) {
+  const panel = document.getElementById("hourlyPanel");
+  if (getComputedStyle(panel).display === "none") return;
   const dpr = window.devicePixelRatio || 1;
   const w = hourlyCanvas.width / dpr;
   const h = hourlyCanvas.height / dpr;
+  if (w < 10 || h < 10) return;
+
   hourlyCtx.save();
   hourlyCtx.scale(dpr, dpr);
   hourlyCtx.fillStyle = "#0a1220";
   hourlyCtx.fillRect(0, 0, w, h);
 
-  const padL = 34, padR = 12, padT = 16, padB = 20;
+  const padL = 30, padR = 10, padT = 8, padB = 18;
   const pw = w - padL - padR;
   const ph = h - padT - padB;
   const q15 = meta.q15;
@@ -1116,25 +1282,25 @@ function drawHourlyChart(meta) {
   const maxR = 260;
 
   hourlyCtx.strokeStyle = "rgba(148,163,184,0.1)";
-  hourlyCtx.font = "10px ui-monospace, monospace";
+  hourlyCtx.font = "9.5px ui-monospace, monospace";
   hourlyCtx.fillStyle = "#64748b";
-  for (let v = 0; v <= 250; v += 100) {
+  for (let v = 0; v <= 200; v += 100) {
     const y = padT + ph * (1 - v / maxR);
     hourlyCtx.beginPath(); hourlyCtx.moveTo(padL, y); hourlyCtx.lineTo(w - padR, y); hourlyCtx.stroke();
     hourlyCtx.fillText(String(v), 4, y + 3);
   }
-  for (let hr = 0; hr <= 24; hr += 4) {
+  const stepH = w < 420 ? 6 : 4;
+  for (let hr = 0; hr <= 24; hr += stepH) {
     const x = padL + (hr / 24) * pw;
-    hourlyCtx.fillText(`${String(hr).padStart(2, "0")}h`, x - 8, h - 6);
+    hourlyCtx.fillText(`${String(hr).padStart(2, "0")}h`, x - 7, h - 4);
   }
 
-  // Hourly Low-NIC bars
   const bw = pw / 24;
   for (const hr of hourly) {
-    const x = padL + hr.hour_utc * bw + 2;
+    const x = padL + hr.hour_utc * bw + 1.5;
     const bh = Math.min(1, hr.low_nic / 180) * ph;
     hourlyCtx.fillStyle = "rgba(245,158,11,0.28)";
-    hourlyCtx.fillRect(x, padT + ph - bh, Math.max(2, bw - 4), bh);
+    hourlyCtx.fillRect(x, padT + ph - bh, Math.max(2, bw - 3), bh);
   }
 
   function line(key, stroke, fill) {
@@ -1145,7 +1311,7 @@ function drawHourlyChart(meta) {
       if (i === 0) hourlyCtx.moveTo(x, y); else hourlyCtx.lineTo(x, y);
     });
     hourlyCtx.strokeStyle = stroke;
-    hourlyCtx.lineWidth = 1.6;
+    hourlyCtx.lineWidth = 1.5;
     hourlyCtx.stroke();
     if (fill) {
       hourlyCtx.lineTo(padL + pw, padT + ph);
@@ -1163,14 +1329,8 @@ function drawHourlyChart(meta) {
     const cx = padL + (curMin / 1440) * pw;
     hourlyCtx.strokeStyle = "#ffffff";
     hourlyCtx.lineWidth = 1.5;
-    hourlyCtx.beginPath(); hourlyCtx.moveTo(cx, padT - 3); hourlyCtx.lineTo(cx, padT + ph); hourlyCtx.stroke();
+    hourlyCtx.beginPath(); hourlyCtx.moveTo(cx, padT); hourlyCtx.lineTo(cx, padT + ph); hourlyCtx.stroke();
   }
-
-  hourlyCtx.font = "600 10px system-ui, sans-serif";
-  hourlyCtx.fillStyle = "#38bdf8"; hourlyCtx.fillText(`${meta.date} 推移: ━ 周辺`, padL + 4, 11);
-  hourlyCtx.fillStyle = "#f43f5e"; hourlyCtx.fillText("━ コア", padL + 130, 11);
-  hourlyCtx.fillStyle = "#c084fc"; hourlyCtx.fillText("━ イラン側", padL + 174, 11);
-  hourlyCtx.fillStyle = "#f59e0b"; hourlyCtx.fillText("■ 低NIC", padL + 236, 11);
   hourlyCtx.restore();
 }
 
@@ -1186,19 +1346,20 @@ function render() {
 
   const dayData = dayCache[activeDate];
   document.getElementById("hudDate").textContent = `${meta.date} · ${meta.label}`;
+  document.getElementById("hourlyDateLbl").textContent = `${meta.date} (UTC)`;
   document.getElementById("hudNote").textContent =
-    filter === "nic" ? `${meta.date}: GPS精度低下（NIC≤4）検出 ${meta.low_nic}機 (${meta.nic_pct.toFixed(1)}%)` :
-    filter === "uturn" ? `${meta.date}: Uターン・引き返し挙動 ${meta.u_turn}機` :
-    filter === "mil" ? `${meta.date}: 軍用機フラグ付き ${meta.mil}機` :
-    `${meta.date}: 周辺 ${meta.total}機 / 海峡コア ${meta.core}機 / イラン側 ${meta.iran}機`;
+    filter === "nic" ? `${meta.date}: GPS精度低下（NIC≤4） ${meta.low_nic}機 (${meta.nic_pct.toFixed(1)}%)` :
+    filter === "uturn" ? `${meta.date}: Uターン検出 ${meta.u_turn}機` :
+    filter === "mil" ? `${meta.date}: 軍用機 ${meta.mil}機` :
+    `${meta.date}: 周辺 ${meta.total}機 / コア ${meta.core}機 / イラン側 ${meta.iran}機`;
 
   if (dayData) {
     if (mode === "alltracks") {
       drawDayTracks(mapCtx, w, h, dayData);
       document.getElementById("hudClock").textContent = "24H ALL TRACKS";
-      document.getElementById("hudC1").textContent = `周辺: ${meta.total}機`;
-      document.getElementById("hudC2").textContent = `コア: ${meta.core}機`;
-      document.getElementById("hudC3").textContent = `低NIC: ${meta.nic_pct.toFixed(1)}%`;
+      document.getElementById("hudC1").textContent = `周辺:${meta.total}`;
+      document.getElementById("hudC2").textContent = `コア:${meta.core}`;
+      document.getElementById("hudC3").textContent = `低NIC:${meta.nic_pct.toFixed(0)}%`;
     } else {
       drawDayTimelapse(mapCtx, w, h, dayData);
       document.getElementById("hudClock").textContent = `${fmtTime(curMin)} UTC`;
@@ -1223,7 +1384,7 @@ async function selectState(opts) {
   document.querySelectorAll("#dailyPills .day-pill").forEach(p => p.classList.toggle("active", p.dataset.date === activeDate));
   document.getElementById("btnAllTracks").classList.toggle("active", mode === "alltracks");
   document.getElementById("btnTimelapse").classList.toggle("active", mode === "timelapse");
-  document.getElementById("scrubber").style.opacity = mode === "timelapse" ? "1" : "0.4";
+  document.getElementById("scrubber").classList.toggle("hidden-ctrl", mode !== "timelapse");
   document.querySelectorAll("[data-filter]").forEach(b => b.classList.toggle("active", b.dataset.filter === filter));
 
   render();
@@ -1234,7 +1395,7 @@ async function selectState(opts) {
 function buildNavUI() {
   const tabs = document.getElementById("dateTabs");
   const pills = document.getElementById("dailyPills");
-  BOOT.days.forEach((d, idx) => {
+  BOOT.days.forEach((d) => {
     const b = document.createElement("button");
     b.className = "btn" + (d.date === activeDate ? " active" : "");
     b.dataset.date = d.date;
@@ -1263,13 +1424,15 @@ function buildNavUI() {
   });
 }
 
-// Scrollytelling IntersectionObserver
 function setupScrolly() {
+  if (scrollyObserver) scrollyObserver.disconnect();
   const cards = Array.from(document.querySelectorAll(".step-card"));
   cards.forEach(c => {
-    c.addEventListener("click", () => activateCard(c));
+    c.onclick = () => activateCard(c);
   });
-  const io = new IntersectionObserver((entries) => {
+  // On mobile, sticky map occupies the top ~38%, so trigger cards in the lower-middle band
+  const margin = isMobile() ? "-44% 0px -18% 0px" : "-32% 0px -38% 0px";
+  scrollyObserver = new IntersectionObserver((entries) => {
     let best = null;
     for (const e of entries) {
       if (e.isIntersecting && (!best || e.intersectionRatio > best.intersectionRatio)) {
@@ -1277,9 +1440,9 @@ function setupScrolly() {
       }
     }
     if (best) activateCard(best.target);
-  }, { rootMargin: "-32% 0px -38% 0px", threshold: [0.1, 0.4, 0.7] });
+  }, { rootMargin: margin, threshold: [0.1, 0.35, 0.65] });
 
-  cards.forEach(c => io.observe(c));
+  cards.forEach(c => scrollyObserver.observe(c));
 }
 
 function activateCard(card) {
@@ -1316,16 +1479,28 @@ slider.oninput = () => {
   render();
 };
 
+// Mobile toggle for 24h chart
+document.getElementById("btnToggleHourly").onclick = () => {
+  const panel = document.getElementById("hourlyPanel");
+  const collapsed = panel.classList.toggle("mobile-collapsed");
+  document.getElementById("btnToggleHourly").textContent = collapsed ? "24h推移 ▾" : "24h推移 ▴";
+  if (!collapsed) {
+    resizeAll();
+    render();
+  }
+};
+
 hourlyCanvas.addEventListener("click", (e) => {
   const r = hourlyCanvas.getBoundingClientRect();
-  const frac = Math.max(0, Math.min(1, (e.clientX - r.left - 34) / (r.width - 46)));
+  const frac = Math.max(0, Math.min(1, (e.clientX - r.left - 30) / (r.width - 40)));
   curMin = Math.floor(frac * 1439);
   selectState({ mode: "timelapse", min: curMin });
 });
 
 dailyCanvas.addEventListener("click", (e) => {
   const r = dailyCanvas.getBoundingClientRect();
-  const frac = Math.max(0, Math.min(0.999, (e.clientX - r.left - 46) / (r.width - 92)));
+  const pad = r.width < 520 ? 34 : 44;
+  const frac = Math.max(0, Math.min(0.999, (e.clientX - r.left - pad) / (r.width - pad * 2)));
   const idx = Math.floor(frac * BOOT.days.length);
   const d = BOOT.days[idx];
   if (d) {
@@ -1335,11 +1510,11 @@ dailyCanvas.addEventListener("click", (e) => {
   }
 });
 
-mapCanvas.addEventListener("mousemove", (e) => {
+function showTooltipAt(clientX, clientY, radius) {
   if (mode !== "timelapse") { tooltip.style.display = "none"; return; }
   const r = mapCanvas.getBoundingClientRect();
-  const mx = e.clientX - r.left, my = e.clientY - r.top;
-  let best = null, bestD = 14;
+  const mx = clientX - r.left, my = clientY - r.top;
+  let best = null, bestD = radius;
   for (const sp of lastScreenPoints) {
     const d = Math.hypot(sp.x - mx, sp.y - my);
     if (d < bestD) { bestD = d; best = sp; }
@@ -1353,14 +1528,19 @@ mapCanvas.addEventListener("mousemove", (e) => {
   if (f & 2) tags.push("イラン領空");
   tooltip.innerHTML = `
     <div><strong>${ac[1] || ac[0]}</strong> ${ac[2] ? `(${ac[2]})` : ""}</div>
-    <div>ICAO: ${ac[0]} ${ac[3] ? `· Reg: ${ac[3]}` : ""}</div>
+    <div>ICAO: ${ac[0]} ${ac[3] ? `· ${ac[3]}` : ""}</div>
     <div>${best.lat.toFixed(2)}°N, ${best.lon.toFixed(2)}°E</div>
     ${tags.length ? `<div style="margin-top:2px;color:#fbbf24">${tags.join(" / ")}</div>` : ""}
   `;
   tooltip.style.display = "block";
-  tooltip.style.left = Math.min(r.width - 185, mx + 12) + "px";
-  tooltip.style.top = Math.max(8, my - 10) + "px";
-});
+  const tx = Math.max(6, Math.min(r.width - 180, mx + 10));
+  const ty = Math.max(6, Math.min(r.height - 82, my - 12));
+  tooltip.style.left = tx + "px";
+  tooltip.style.top = ty + "px";
+}
+
+mapCanvas.addEventListener("mousemove", (e) => showTooltipAt(e.clientX, e.clientY, 14));
+mapCanvas.addEventListener("click", (e) => showTooltipAt(e.clientX, e.clientY, 22));
 mapCanvas.addEventListener("mouseleave", () => { tooltip.style.display = "none"; });
 
 let lastTs = 0;
@@ -1376,14 +1556,21 @@ function tick(ts) {
   requestAnimationFrame(tick);
 }
 
-window.addEventListener("resize", () => { resizeAll(); render(); });
+let lastWasMobile = isMobile();
+window.addEventListener("resize", () => {
+  resizeAll();
+  const nowM = isMobile();
+  if (nowM !== lastWasMobile) {
+    lastWasMobile = nowM;
+    setupScrolly();
+  }
+  render();
+});
 
-// Boot & background prefetch all 5 days
 buildNavUI();
 resizeAll();
 setupScrolly();
 selectState({ date: "2026-02-27", mode: "alltracks", filter: "all" }).then(() => {
-  // Prefetch remaining days smoothly in background
   for (const d of BOOT.days) {
     if (d.date !== activeDate) loadDay(d.date).catch(() => {});
   }
@@ -1412,6 +1599,7 @@ def main():
         days_summary.append({
             "date": d,
             "short": info["short"],
+            "tiny": info["tiny"],
             "label": info["label"],
             "total": total,
             "core": m["core_aircraft_count"],
@@ -1424,29 +1612,24 @@ def main():
             "q15": raw["q15"],
         })
 
-        # Write full packed per-day JSON for GitHub Pages on-demand fetch
         packed_full = pack_aircraft_list(raw["aircraft"], max_pts_normal=18, max_pts_special=42, min_dt_sec=90)
         packed_path = os.path.join(DATA_DIR, f"packed_{d}.json")
         with open(packed_path, "w", encoding="utf-8") as f:
             json.dump({"date": d, "aircraft": packed_full}, f, separators=(",", ":"), ensure_ascii=False)
-        print(f"Wrote {packed_path}: {os.path.getsize(packed_path)/1024:.1f} KB ({len(packed_full)} aircraft)")
 
-        # Compact sampled dataset for Orca inline HTML (< 512KB total across all 5 days)
         packed_inline = pack_aircraft_list(raw["aircraft"], max_pts_normal=6, max_pts_special=14, min_dt_sec=260, sample_cap=200)
         inline_days[d] = {"date": d, "aircraft": packed_inline}
 
-    # 1. Build GitHub Pages index.html (fetches data/packed_*.json)
     boot_pages = {"geo": geo_full, "days": days_summary, "inlineDays": None}
     html_pages = SCROLLY_HTML.replace("__BOOT_DATA__", json.dumps(boot_pages, separators=(",", ":"), ensure_ascii=False))
     with open(OUT_INDEX, "w", encoding="utf-8") as f:
         f.write(html_pages)
     print(f"Built {OUT_INDEX}: {os.path.getsize(OUT_INDEX)/1024:.1f} KB")
 
-    # 2. Build Orca inline HTML (all 5 days embedded, < 512 KB, no outer side padding)
     boot_inline = {"geo": geo_compact, "days": days_summary, "inlineDays": inline_days}
     html_inline = (
         SCROLLY_HTML
-        .replace("padding: 24px 20px 64px;", "padding: 4px 0 24px;")
+        .replace("padding: 20px 18px 64px;", "padding: 4px 0 24px;")
         .replace("max-width: 1320px;\n    margin: 0 auto;", "width: 100%;")
         .replace("padding-bottom: 180px;", "padding-bottom: 24px;")
         .replace("__BOOT_DATA__", json.dumps(boot_inline, separators=(",", ":"), ensure_ascii=False))
