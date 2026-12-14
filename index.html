@@ -17,7 +17,7 @@
     --navy: #1d4e78;
     --crimson: #b83227;
     --ochre: #a16207;
-    --serif: "Yu Mincho", "Hiragino Mincho ProN", Georgia, "Times New Roman", serif;
+    --serif: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", -apple-system, BlinkMacSystemFont, sans-serif;
     --sans: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", -apple-system, BlinkMacSystemFont, sans-serif;
     --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   }
@@ -1017,12 +1017,12 @@ function drawBaseMap(ctx, w, h) {
 
   // Editorial cartography typography
   ctx.save();
-  ctx.font = compact ? "700 9.5px Georgia, serif" : "700 11.5px Georgia, serif";
+  ctx.font = compact ? "700 9.5px sans-serif" : "700 11px sans-serif";
   const [ix, iy] = proj(54.2, 29.9, w, h);
-  drawHalo(ctx, compact ? "IRAN" : "I R A N", ix - (compact ? 14 : 26), iy, "#8c241b");
+  drawHalo(ctx, compact ? "IRAN" : "I R A N", ix - (compact ? 14 : 24), iy, "#8c241b");
 
   if (!compact) {
-    ctx.font = "italic 11px Georgia, serif";
+    ctx.font = "500 10.5px sans-serif";
     const [px, py] = proj(50.8, 26.8, w, h);
     drawHalo(ctx, "Persian Gulf", px, py, "#52697a", "rgba(227,235,240,0.85)");
     const [gx, gy] = proj(57.8, 24.7, w, h);
